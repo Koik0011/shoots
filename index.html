@@ -302,7 +302,7 @@ async function admTog(id){const u=st.users.find(x=>x.id===id);if(!u)return;const
 async function admDel(id){const u=st.users.find(x=>x.id===id);if(!u||u.id===me().id)return;if(!confirm('Удалить пользователя '+u.name+'? Вход закроется навсегда, записи в истории останутся.'))return;if(sb&&u.login){const r=await admFn({action:'delete',login:u.login});if(r.error){alert('Не удалось: '+r.error);return}}const nme=u.name;u.on=0;u.del=1;u.login='';lg('Удалён пользователь: '+nme);save();render()}
 async function boot(){
  const r=await sb.from('app_state').select('data,rev').eq('id',1).maybeSingle();if(r.error)throw r.error;
- if(!r.data){const x=clean(),q=await sb.from('app_state').insert({id:1,data:x,rev:0});if(q.error)throw q.error;keep(x);rev=0}
+ if(!r.data){const x=clean(),q=await sb.from('app_state').upsert({id:1,data:x,rev:0},{onConflict:'id',ignoreDuplicates:true});if(q.error)throw q.error;const r2=await sb.from('app_state').select('data,rev').eq('id',1).single();if(r2.error)throw r2.error;keep(r2.data.data);rev=r2.data.rev}
  else{keep(r.data.data);rev=r.data.rev}
  sb.channel('shoots').on('postgres_changes',{event:'UPDATE',schema:'public',table:'app_state'},e=>{if(e.new.rev>rev){keep(e.new.data);rev=e.new.rev;const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA)$/.test(a.tagName))dirty=1;else render()}}).subscribe()}
 async function push(){
@@ -575,16 +575,18 @@ const NVF=()=>NVALL.filter(t=>t[0]==='me'||t[0]==='more'?true:secOK(t[0]));
 function loginView(){
  $('#pjh').innerHTML='';$('#nav').innerHTML='';$('#who').hidden=true;
  $('#m').innerHTML='<div class="card" style="max-width:420px;margin:8vh auto 0"><h1 style="margin-bottom:6px">Съёмки</h1><p class="mu">Войдите под своим логином</p><form data-f="login"><input name="l" placeholder="Логин" autocomplete="username" autocapitalize="off" required><input name="p" type="password" placeholder="Пароль" autocomplete="current-password" required><p class="mu" id="lerr" style="color:#ff453a;min-height:20px;margin:0 0 8px"></p><button class="btn" style="width:100%">Войти</button></form><p class="mu" style="margin-bottom:0">'+(sb?'Логин и пароль выдаёт администратор.':'Демо без базы. Логин: artem, пароль: 1234')+'</p></div>'}
-async function doLogin(d){
+let loginBusy=0;
+async function doLogin(d){if(loginBusy)return;loginBusy=1;try{await doLogin0(d)}finally{loginBusy=0}}
+async function doLogin0(d){
  const err=t=>{const e=$('#lerr');if(e)e.textContent=t};
  if(Date.now()<lockTill){err('Слишком много попыток. Подождите '+Math.ceil((lockTill-Date.now())/1000)+' с');return}
  if(!sb){const l=String(d.get('l')).trim().toLowerCase(),u=st.users.find(x=>(x.login||'').toLowerCase()===l&&x.on);if(u&&String(d.get('p'))==='1234'){fails=0;auth=1;st.me=u.id;tab='cal';$('#who').hidden=false;render()}else{fails++;if(fails>=5){lockTill=Date.now()+30000;fails=0}err('Неверный логин или пароль')}return}
  const l=String(d.get('l')).trim().toLowerCase();
  const r=await sb.auth.signInWithPassword({email:em(l),password:String(d.get('p'))});
  if(r.error){fails++;if(fails>=5){lockTill=Date.now()+30000;fails=0}err('Неверный логин или пароль');return}
- try{await boot()}catch(e){err('Не удалось загрузить данные: '+(e.message||e));await sb.auth.signOut();return}
+ try{await boot()}catch(e){err('Не удалось загрузить данные: '+(e.message||e));await sb.auth.signOut({scope:'local'});return}
  const u=st.users.find(x=>(x.login||'').toLowerCase()===l&&x.on);
- if(!u){err('Вас нет в списке команды или доступ отключён');await sb.auth.signOut();return}
+ if(!u){err('Вас нет в списке команды или доступ отключён');await sb.auth.signOut({scope:'local'});return}
  fails=0;auth=1;st.me=u.id;tab='cal';$('#who').hidden=false;render()}
 function render(){
  sweep();
@@ -638,7 +640,7 @@ document.addEventListener('click',e=>{
  else if(a==='pdel'&&has('proj')&&st.projects.length>1){const n=pj.name;st.projects=st.projects.filter(p=>p.id!==pj.id);st.videos=st.videos.filter(x=>x.pr!==pj.id);st.trips=st.trips.filter(x=>x.pr!==pj.id);st.exp=st.exp.filter(x=>x.pr!==pj.id);st.pr=vp()[0].id;lg('Проект удалён: '+n)}
  else if(a==='openf'){const w=window.open('','_blank');sb.storage.from('proofs').createSignedUrl(k,300).then(r=>{if(r.data&&w)w.location=r.data.signedUrl;else if(w)w.close()});return}
  else if(a==='resetdemo'&&!sb){st=seed();mig();norm();tab='cal';demoInit()}
- else if(a==='logout'){if(sb)sb.auth.signOut();auth=0;tab='cal'}
+ else if(a==='logout'){if(sb)sb.auth.signOut({scope:'local'});auth=0;tab='cal'}
  else if(a==='pw'&&me().role==='admin')pwu=pwu===id?'':id;
  else if(a==='rolev')orole=orole===id?'':id;
  else if(a==='delrole'&&has('team')){st.roles=st.roles.filter(x=>x.id!==id);st.users.forEach(u=>{if(u.role===id)u.role='operator'});lg('Роль удалена')}
