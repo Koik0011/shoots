@@ -728,6 +728,7 @@ function demoInit(){
  if(!st.videos.length)st.videos.push({id:'dv1',pr:pj.id,d:D(-4),t:pj.types[0].k,n:'Как выбрать профессию',p:2,o:0,by:['Саша','Лена'],dur:[0,30*36e5],t0:Date.now()-3*864e5,pub:D(1),br:'b1',ct:'c2'},{id:'dv2',pr:pj.id,d:D(-1),t:pj.types[2].k,n:'Рилс про экзамены',p:3,o:0,by:['Саша','Лена','Дима'],dur:[0,20*36e5,30*36e5],dn:Date.now()-864e5,pub:D(0)},{id:'dv3',pr:pj.id,d:D(-3),t:pj.types[1].k,n:'Закулисье, не сняли',p:0,o:0,by:[],pub:''},{id:'dv4',pr:pj.id,d:D(1),t:pj.types[0].k,n:'Интервью с директором',p:0,o:0,by:[],pub:D(4),br:'b1',ct:'c1'});
  st.exp.forEach(e=>{if(!e.pay)e.pay='u3'});if(!st.ideas.length)st.ideas.push({id:'i1',pr:st.pr,t:'Как подготовиться к экзаменам',c:'Экспертные',at:Date.now()-9*864e5,by:'Дима'});save()}
  st.me=st.users.find(u=>u.id===st.me&&u.on)?st.me:'u1';auth=1;$('#who').hidden=false}
+if(sb)sb.auth.onAuthStateChange((ev,ss)=>{(window.__al=window.__al||[]).push([new Date().toISOString(),ev,!!ss]);if(auth&&(ev==='SIGNED_OUT'||!ss)&&ev!=='INITIAL_SESSION'){auth=0;tab='cal';render();note('Вход закончился. Войдите снова')}});
 (async()=>{if(sb){try{const g=await sb.auth.getSession();if(g.data.session){await boot();const l=g.data.session.user.email.split('@')[0],u=st.users.find(x=>(x.login||'').toLowerCase()===l&&x.on);if(u){auth=1;st.me=u.id;$('#who').hidden=false}}}catch(e){}}else{demoInit()}render()})();
 </script>
 </body>
