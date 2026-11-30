@@ -9,6 +9,9 @@
 Одностраничное приложение «Съёмки» для команды из 3 человек (SMM, видеосъёмка
 в школах): календарь съёмок, ролики и этапы (съёмка, цвет, монтаж, выкладка),
 расходы и зарплаты, штрафы, идеи, контакты филиалов, роли и права.
+Зарплаты (сумма за месяц до вычетов) задаются в «Ещё → Настройки». Вкладка «Деньги»
+показывает итог к выплате: зарплата − доля подтверждённых расходов + то, что человек
+оплатил сам − штрафы; рядом видно, на сколько итог изменился. Та же формула в профиле.
 Весь код в этом одном файле index.html. Хостинг статический (Netlify или
 Cloudflare Pages). Данные лежат в Supabase, ОДНОЙ записью в таблице app_state
 (id=1, поле data типа jsonb, поле rev для защиты от одновременной записи).
@@ -52,13 +55,16 @@ secOK, stOK, can, rw). Разрешено ТОЛЬКО:
 
 3. УПРАВЛЕНИЕ ЛОГИНАМИ И ПАРОЛЯМИ ИЗ САЙТА (В КОДЕ УЖЕ СДЕЛАНО)
    Раздел «Команда», только роль admin: создать пользователя (логин, пароль от
-   8 символов, роль), сменить пароль (создаёт вход, если его ещё нет),
+   8 символов, роль), сменить имя (кнопка «Имя», имя заменяется везде: в видео,
+   расходах, доходах, идеях и журнале; логин для входа не меняется),
+   сменить пароль (создаёт вход, если его ещё нет),
    отключить и включить, удалить. Страница вызывает Edge Function admin-users
    (admFn, admTog, admDel, обработчики addu и setpw). Файл функции лежит рядом:
    admin-users.ts. Её нужно ТОЛЬКО задеплоить в Supabase (Edge Functions,
-   имя строго admin-users, Verify JWT ВЫКЛЮЧЕН: новые проекты подписывают входы
-   асимметричным ключом, старая проверка шлюза их не понимает; функция сама
-   проверяет вход и роль admin). Ключ service_role функция
+   имя строго admin-users; Verify JWT лучше ВЫКЛЮЧИТЬ (новые проекты подписывают
+   входы асимметричным ключом, проверка шлюза их может не понять), на проекте
+   shoots-team функция работает и с ВКЛЮЧЁННОЙ проверкой; вход и роль admin
+   функция всё равно проверяет сама). Ключ service_role функция
    берёт из секретов проекта, в index.html его нет и быть не должно.
    Функция сама проверяет, что вызывающий вошёл и его роль admin в app_state.
    Без Supabase (демо) эти кнопки работают только на данные в браузере.
@@ -431,7 +437,8 @@ function money(){
  const pj=cp(),E=st.exp.filter(e=>e.pr===pj.id),ad=has('okexp'),mem=st.users.filter(u=>pj.mem.includes(u.id)&&u.on),ed=ad&&!rw();
  const sp=id=>E.filter(e=>e.ok).reduce((a,e)=>a+(e.sh[id]||0),0),tot=Object.values(pj.sal).reduce((a,b)=>a+b,0),cr=id=>E.filter(e=>e.ok&&e.pay===id).reduce((a,e)=>a+e.sum,0);
  let h='<div class="card">'+H('Баланс проекта')+'<p class="big">'+nf(pj.bud)+'</p><small>Общий бюджет зарплат. Распределено '+nf(tot)+', свободно '+nf(pj.bud-tot)+'</small>'+(ed?'<form data-f="bud" style="margin-top:12px"><div class="fr"><input name="b" type="number" min="0" value="'+pj.bud+'" aria-label="Бюджет"><button class="btn sec">Сохранить бюджет</button></div></form>':'')+'</div>';
- h+='<div class="card">'+H('Зарплаты')+mem.filter(u=>ad||u.id===me().id).map(u=>{const s=pj.sal[u.id]||0,x=sp(u.id),ff=fsum(u.name),pd=cr(u.id);return '<div class="urow"><span style="flex:1 1 140px"><b>'+esc(u.name)+'</b><small>Доля расходов '+nf(x)+' · оплатил '+nf(pd)+' · штрафы '+nf(ff)+' · к выплате '+nf(s-x+pd-ff)+'</small></span>'+(ed?'<input type="number" min="0" data-c="sal" data-id="'+u.id+'" value="'+s+'" aria-label="Зарплата" style="width:140px;margin:0">':'<b>'+nf(s)+'</b>')+'</div>'}).join('')+'</div>';
+ const wait=E.filter(e=>!e.ok).length;
+ h+='<div class="card">'+H('Зарплаты: итог к выплате')+mem.filter(u=>ad||u.id===me().id).map(u=>{const s=pj.sal[u.id]||0,x=sp(u.id),ff=fsum(u.name),pd=cr(u.id),t=s-x+pd-ff,d=t-s,m=(sg,n,w)=>n?'<span>'+sg+nf(n)+' '+w+'</span>':'',pt=[m('−',x,'доля расходов'),m('+',pd,'оплатил сам'),m('−',ff,'штрафы')].filter(Boolean);return '<div class="urow"><span style="flex:1 1 150px"><b style="display:block">'+esc(u.name)+'</b><small style="display:block">Зарплата '+nf(s)+'</small><small style="display:block">'+(pt.length?pt.join(' · '):'Без вычетов')+'</small></span><span style="text-align:right"><b style="display:block;font-size:22px;font-weight:700;letter-spacing:-.02em">'+nf(t)+'</b>'+(d?'<span class="chip" style="--c:'+(d<0?'#ff453a':'#30d158')+'">'+(d<0?'−':'+')+nf(Math.abs(d))+'</span>':'')+'</span></div>'}).join('')+'<small style="display:block;margin-top:8px">Считаются только подтверждённые расходы'+(wait?' (ждут подтверждения: '+wait+')':'')+'. Если оплатил ты сам, сумма растёт: тебе должны.'+(has('cfg')?' Зарплаты задаются в «Ещё → Настройки».':'')+'</small></div>';
  h+=debts(E)+'<div class="card">'+H('Расходы')+(E.length?E.slice().sort((a,b)=>a.d<b.d?1:-1).map(e=>'<div class="inc"><p><b style="display:inline">'+nf(e.sum)+'</b> · '+esc(e.n)+' <span class="chip" style="--c:'+(e.ok?'#30d158':'#ff9f0a')+'">'+(e.ok?'Подтверждён':'Ожидает')+'</span></p><small>'+(e.c?esc(e.c)+' · ':'')+(e.pay?'платил '+esc(nm(e.pay))+', ':'')+dfmt(e.d)+(e.ok?' · '+Object.keys(e.sh).map(i=>nm(i)+' '+nf(e.sh[i])).join(', '):'')+'</small>'+(ed?'<button class="btn sec" data-a="oe" data-id="'+e.id+'" style="width:100%;margin-top:10px">Участники и доли</button>':'')+(ed&&oe===e.id?'<form data-f="ok" data-id="'+e.id+'" style="margin-top:8px"><select name="pay">'+mem.map(u=>'<option value="'+u.id+'"'+(u.id===e.pay?' selected':'')+'>Платил: '+esc(u.name)+'</option>').join('')+'</select><small>Кто ездил. Пустое поле: поровну между отмеченными, или впишите свою долю</small>'+mem.map(u=>'<div class="ck"><label class="ck" style="flex:1;padding:0"><input type="checkbox" name="w'+u.id+'"'+(e.who.includes(u.id)?' checked':'')+'>'+esc(u.name)+'</label><input type="number" min="0" name="s'+u.id+'" placeholder="поровну" value="'+((e.man&&e.man[u.id])||'')+'" style="width:110px;margin:0" aria-label="Своя доля"></div>').join('')+'<div class="fr"><button class="btn">'+(e.ok?'Пересчитать':'Подтвердить')+'</button><button type="button" class="btn red" data-a="dele" data-id="'+e.id+'">Удалить</button></div></form>':'')+'</div>').join(''):'<p class="mu">Расходов пока нет.</p>');
  if(has('exp')&&!rw())h+='<form data-f="adde" style="margin-top:12px"><select name="pay">'+mem.map(u=>'<option value="'+u.id+'"'+(u.id===me().id?' selected':'')+'>Платил: '+esc(u.name)+'</option>').join('')+'</select><select name="c">'+pj.cats.map(c=>'<option>'+esc(c)+'</option>').join('')+'</select><div class="tpl">'+pj.tpl.map(x=>'<button type="button" data-a="tpl" data-k="'+x+'">'+nf(x)+'</button>').join('')+'</div><div class="fr"><input name="s" type="number" min="1" placeholder="Сумма" required><input name="n" placeholder="Комментарий"></div><button class="btn" style="width:100%">Добавить расход</button></form>';
  return h+'</div>'}
@@ -457,6 +464,7 @@ function cfg(){
  if(!has('cfg'))return noacc;
  const pj=cp(),sum=pj.types.reduce((a,t)=>a+t.pct,0);
  let h='<div class="card">'+H('Проект')+'<form data-f="pn"><div class="fr"><input name="n" value="'+esc(pj.name)+'" required aria-label="Название"><button class="btn sec">Переименовать</button></div></form><label class="mu">Красным, если не готово за (дней)<input type="number" min="0" step="any" data-c="lim" value="'+pj.lim+'"></label><label class="mu">Роликов в месяц для автоплана<input type="number" min="1" max="60" data-c="cnt" value="'+(pj.cnt||12)+'"></label><label class="mu">Ритм: начало первой рабочей недели<input type="date" data-c="rs" value="'+((pj.rh||{}).s||'')+'"></label><div class="fr"><label class="mu">Рабочих недель<input type="number" min="0" max="12" data-c="rw" value="'+((pj.rh||{}).w||0)+'"></label><label class="mu">Недель отдыха<input type="number" min="0" max="12" data-c="rr" value="'+((pj.rh||{}).r||0)+'"></label></div><p class="mu">Недели отдыха в календаре серые, автоплан в них не ставит съёмки.</p></div>';
+ h+='<div class="card">'+H('Зарплаты')+(st.users.filter(u=>u.on&&pj.mem.includes(u.id)).map(u=>'<div class="urow"><b>'+esc(u.name)+'<small style="display:block">'+esc(rn(u.role))+'</small></b><input type="number" min="0" data-c="sal" data-id="'+u.id+'" value="'+(pj.sal[u.id]||0)+'" aria-label="Зарплата: '+esc(u.name)+'" style="width:150px;margin:0"></div>').join('')||'<p class="mu">В проекте нет участников.</p>')+'<small style="display:block;margin-top:8px">Сумма за месяц до вычетов. Итог к выплате (минус расходы и штрафы, плюс то, что человек оплатил сам) виден во вкладке «Деньги».</small></div>';
  h+='<div class="card">'+H('Типы контента и доли в месяц')+pj.types.map((t,i)=>'<div class="urow"><b>'+esc(t.n)+(t.hot?' · срочный':'')+'</b><input type="number" min="0" max="100" data-c="pct" data-i="'+i+'" value="'+t.pct+'" style="width:80px;margin:0" aria-label="Доля, %"><button class="btn red" data-a="delt" data-i="'+i+'">Удалить</button></div>').join('')+'<small>Сумма долей: '+sum+'%</small><form data-f="addtype" style="margin-top:12px"><div class="fr"><input name="n" placeholder="Новый тип" required><input name="p" type="number" min="0" max="100" placeholder="Доля, %"></div><label class="ck"><input type="checkbox" name="h">Срочный (красный)</label><button class="btn sec" style="width:100%">Добавить тип</button></form></div>';
  h+='<div class="card">'+H('Автоплан')+mh()+'<button class="btn" data-a="auto" style="width:100%">Расписать месяц автоматически</button><p class="mu">Создаст заготовки роликов по долям типов, только с сегодняшнего дня и дальше. Любую заготовку можно изменить или удалить, изменённые вручную повторный запуск не трогает.</p></div>';
  h+=rvcard();h+=cfg2(pj);
@@ -497,9 +505,9 @@ const logv=()=>'<div class="card">'+H('Журнал действий')+(st.log.m
 function prof(){const u=me();return prof0()+(sb?'':'<div class="card">'+H('Войти как (демо)')+'<select data-c="me" aria-label="Войти как">'+st.users.filter(x=>x.on).map(x=>'<option value="'+x.id+'"'+(x.id===u.id?' selected':'')+'>'+esc(x.name)+', '+esc(rn(x.role))+'</option>').join('')+'</select><button class="btn red" data-a="resetdemo" style="width:100%">Сбросить демо-данные</button></div>')}
 function prof0(){
  const u=me(),pj=cp(),pre=ym.getFullYear()+'-'+String(ym.getMonth()+1).padStart(2,'0'),V=pj?pv().filter(v=>v.d.startsWith(pre)):[],mine=V.filter(v=>v.by.includes(u.name));
- const sal=pj?(pj.sal[u.id]||0):0,ex=pj?st.exp.filter(e=>e.pr===pj.id&&e.ok).reduce((a,e)=>a+(e.sh[u.id]||0),0):0,ff=pj?fsum(u.name):0;
+ const sal=pj?(pj.sal[u.id]||0):0,ex=pj?st.exp.filter(e=>e.pr===pj.id&&e.ok).reduce((a,e)=>a+(e.sh[u.id]||0),0):0,ff=pj?fsum(u.name):0,pd=pj?st.exp.filter(e=>e.pr===pj.id&&e.ok&&e.pay===u.id).reduce((a,e)=>a+e.sum,0):0;
  const tm=i=>{const a=V.filter(v=>v.by[i]===u.name&&v.dur&&v.dur[i]!=null).map(v=>v.dur[i]);return a.length?hm(a.reduce((x,y)=>x+y,0)/a.length):'нет данных'};
- const rows=[['Отмечено этапов за месяц',V.reduce((a,v)=>a+v.by.filter(x=>x===u.name).length,0)],['Роликов с моим участием',mine.length],['Просрочено сейчас',pj?pv().filter(v=>od(v)&&!v.o&&v.p<3&&(u.role==='admin'||S[v.p].r===u.role)).length:0],['Среднее время на мой этап',u.role==='editor'?tm(2):u.role==='colorist'?tm(1):u.role==='operator'?tm(0):'—'],['Штрафы',nf(ff)],['Расходы с моей зарплаты',nf(ex)],['Остаток к выплате',nf(sal-ex-ff)]];
+ const rows=[['Отмечено этапов за месяц',V.reduce((a,v)=>a+v.by.filter(x=>x===u.name).length,0)],['Роликов с моим участием',mine.length],['Просрочено сейчас',pj?pv().filter(v=>od(v)&&!v.o&&v.p<3&&(u.role==='admin'||S[v.p].r===u.role)).length:0],['Среднее время на мой этап',u.role==='editor'?tm(2):u.role==='colorist'?tm(1):u.role==='operator'?tm(0):'—'],['Штрафы',nf(ff)],['Зарплата',nf(sal)],['Расходы с моей зарплаты',nf(ex)],['Оплатил за команду',nf(pd)],['Итог к выплате',nf(sal-ex+pd-ff)]];
  return '<div class="card"><div class="av">'+esc(u.name[0])+'</div><p class="big">'+esc(u.name)+'</p><span class="chip" style="--c:#0a84ff">'+esc(rn(u.role))+'</span>'+(pj?'<p class="mu">'+esc(pj.name)+', '+ym.toLocaleDateString('ru',{month:'long'})+'</p>'+rows.map(r=>'<div class="row"><span>'+r[0]+'</span><b>'+r[1]+'</b></div>').join(''):'')+'</div>'+
  '<div class="card">'+H('Что мне можно')+Object.keys(PN).map(k=>'<p style="margin:6px 0">'+(eff(u,k)?'✓ ':'✕ ')+PN[k]+'</p>').join('')+'<p class="mu">Этапы роликов: '+(u.role==='admin'?'все':S.filter(s=>s.r===u.role).map(s=>s.k).join(', ')||'отмечать нельзя')+'</p></div>'+
  '<div class="card"><button class="btn sec" data-a="logout" style="width:100%">Выйти</button>'+'</div>'}
@@ -688,7 +696,7 @@ document.addEventListener('change',e=>{
  else if(c==='cnt')pj.cnt=Math.max(1,Math.min(60,+t.value||12));
  else if(c==='rs'||c==='rw'||c==='rr'){pj.rh=pj.rh||{};pj.rh[c==='rs'?'s':c==='rw'?'w':'r']=c==='rs'?t.value:Math.max(0,+t.value||0)}
  else if(c==='pct')pj.types[+t.dataset.i].pct=Math.max(0,+t.value||0);
- else if(c==='sal'){pj.sal[t.dataset.id]=Math.max(0,+t.value||0);lg('Зарплата изменена: '+nm(t.dataset.id))}
+ else if(c==='sal'){if(!has('cfg'))return;pj.sal[t.dataset.id]=Math.max(0,+t.value||0);lg('Зарплата изменена: '+nm(t.dataset.id))}
  else if(c==='mem'){pj.mem=pj.mem.filter(x=>x!==t.dataset.id);if(t.checked)pj.mem.push(t.dataset.id)}
  else if(c==='pubd'){const v=st.videos.find(x=>x.id===cur);v.pub=t.value;v.man=1;lg('Дата выхода изменена: '+v.n)}
  save();render()});
