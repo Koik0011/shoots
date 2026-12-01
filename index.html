@@ -74,21 +74,27 @@ secOK, stOK, can, rw). Разрешено ТОЛЬКО:
    Без Supabase (демо) эти кнопки работают только на данные в браузере.
    Если функция не задеплоена, сайт покажет «Не удалось ...», данные не изменятся.
 
-4. PUSH-УВЕДОМЛЕНИЯ И БОТ (СНАЧАЛА СПРОСИ ПОЛЬЗОВАТЕЛЯ)
-   Предложи пользователю настроить автоматические напоминания и спроси, хочет
-   ли он их. Варианты, объясни кратко:
-   - Бот в Телеграме (рекомендуется: бесплатно, работает на iPhone и Android).
-     Создать бота у BotFather, токен хранить в секретах Edge Function.
-     Каждый участник один раз нажимает «Старт». Привязку «логин, chat_id»
-     храни в ОТДЕЛЬНОЙ таблице, не в app_state.
-   - Веб-push (работает на iPhone только если сайт добавлен на главный экран
-     и iOS 16.4 или новее).
-   Что слать: ролик ждёт этапа и срок горит или вышел (красный), новая
-   задача назначена, ролик вернули на доработку, штраф начислен, раз в месяц
-   отчёт в общую группу. Проверку срока веди по тем же формулам, что в коде
-   (функции due, od, fine, dl, t0): не придумывай свои. Запуск по расписанию
-   через Supabase Cron (pg_cron) каждые 5-10 минут.
-   Если пользователь отказался, ничего не настраивай и не навязывай.
+4. УВЕДОМЛЕНИЯ В ТЕЛЕГРАМ (СДЕЛАНО В КОДЕ, НАСТРОЙКА ТРЕБУЕТ ДЕЙСТВИЙ ЧЕЛОВЕКА)
+   Что есть: меню «Ещё → Настройки → Уведомления в Телеграм» (st.notif: общий
+   переключатель, по каждому событию вкл/выкл, «исполнителю», какие роли получают,
+   включая свои роли и гостей, «в группу»; порог «срок горит», повтор, часовой пояс),
+   кнопка «Подключить Телеграм» в «Профиле», серверная функция tg-bot.ts и tg-setup.sql.
+   События: ждёт подтверждения (rv), новое задание (go), съёмка завтра/сегодня (shoot),
+   срок горит (soon), срок вышел (late), вернули на доработку (ret), штраф (fine),
+   готово к выкладке (done). Функция раз в 5 минут (pg_cron) читает app_state и считает
+   сроки теми же формулами, что в этом файле (dl, t0, el, od, over, fine, net): при
+   правке формул здесь правь и tg-bot.ts. Повторов нет: ключи отправленного в tg_sent.
+   Пока бот не включён или событие выключено, ключи записываются «тихо», поэтому
+   включение не заваливает историей.
+   Порядок включения (шаги 1, 4, 5 делает ЧЕЛОВЕК сам, токен ИИ не вводит):
+   1) в Телеграме у @BotFather: /newbot, взять токен;
+   2) выполнить tg-setup.sql в Supabase SQL Editor;
+   3) создать функцию tg-bot из tg-bot.ts, Verify JWT ВЫКЛЮЧИТЬ (Телеграм и cron
+      приходят без входа сайта; сайт функция проверяет сама);
+   4) Supabase, Edge Functions, Secrets: TELEGRAM_BOT_TOKEN = токен;
+   5) на сайте под админом: «Настройки», «Включить бота», затем «Профиль»,
+      «Подключить Телеграм»; в группе: добавить бота и написать /group.
+   Токен не хранить ни в index.html, ни в app_state, ни в чате.
 
 5. РЕЗЕРВНЫЕ КОПИИ
    В сайте уже есть кнопки «Скачать данные» и «Загрузить данные» (Настройки).
@@ -253,6 +259,8 @@ const S=[{k:'Съёмка',r:'operator'},{k:'Цветокоррекция',r:'co
 const ST=['Ждёт съёмки','В цвете','В монтаже','Готово к выкладке','Выложено','Не выложено'];
 const SC=['#8e8e93','#bf5af2','#ff9f0a','#0a84ff','#30d158','#a2845e'];
 const D={admin:'',manager:'plan,proof,exp,okexp,pub,proj,cfg,rev',operator:'proof,exp',editor:'proof,exp',colorist:'proof'};
+const NEV=[['rv','Ролик ждёт подтверждения','Этап сдан, нужно подтвердить: админу и управляющему',0],['go','Новое задание','Ролик перешёл на этап цвета или монтажа: исполнителю',1],['shoot','Съёмка завтра и сегодня','Накануне в 18:00 и утром в 08:00: оператору',1],['soon','Срок горит','Предупреждение заранее, до конца срока на цвет или монтаж',1],['late','Срок вышел','Этап просрочен, идёт штраф',1],['ret','Вернули на доработку','Исполнителю, с комментарием проверяющего',1],['fine','Начислен штраф','Этап сдан с опозданием',1],['done','Готово к выкладке','Все этапы пройдены',0]];
+const NDEF={rv:{on:1,me:0,roles:['admin','manager']},go:{on:1,me:1,roles:[]},shoot:{on:1,me:1,roles:[]},soon:{on:1,me:1,roles:[]},late:{on:1,me:1,roles:['admin','manager']},ret:{on:1,me:1,roles:[]},fine:{on:1,me:1,roles:['admin','manager']},done:{on:1,me:0,roles:['admin','manager']}};
 const PN={plan:'Планировать съёмки и выезды',proof:'Добавлять пруфы',delf:'Удалять пруфы',exp:'Добавлять расходы',okexp:'Подтверждать и делить расходы',pub:'Решать о выкладке',team:'Команда и права',proj:'Проекты: участники, закрытие, удаление',past:'Править прошлые даты',cfg:'Настройки',rev:'Проверять и принимать этапы'};
 const K='shoots-v2',AK='shoots-auth';
 function sha256js(ascii){
@@ -299,6 +307,7 @@ if(!st||!st.projects)st=seed();
 const mig=()=>{st.users.forEach(u=>{if(u.del)return;u.login=u.login||DL[u.id]||u.name.toLowerCase().replace(/\s+/g,'');delete u.pw});st.pwv=3};mig();
 function norm(){
 st.roles=st.roles||[];st.vis=st.vis||{};
+{const nt=st.notif=st.notif||{};nt.on=nt.on?1:0;nt.tz=Number.isFinite(+nt.tz)?+nt.tz:5;nt.soonH=+nt.soonH>0?+nt.soonH:24;nt.repeatH=+nt.repeatH>0?+nt.repeatH:0;nt.ev=nt.ev||{};NEV.forEach(e=>{const d=NDEF[e[0]],x=nt.ev[e[0]]=nt.ev[e[0]]||{};if(x.on===undefined)x.on=d.on;if(x.me===undefined)x.me=d.me;if(!Array.isArray(x.roles))x.roles=d.roles.slice();x.grp=x.grp?1:0})}
 st.ideas=st.ideas||[];st.fx=st.fx||{};st.br=st.br||[];st.rvs=st.rvs||[1,1,1];
 st.br.forEach(b=>{b.fields=b.fields||['Должность','Контактное лицо'];b.ppl.forEach(c=>{c.x=c.x||{}})});
 st.projects.forEach(p=>{p.cats=p.cats||['Обед','Дорога','ТД расходы','Другое'];p.tpl=p.tpl||[1000,2000,5000,10000,50000,200000];p.fine=p.fine||{rate:25000,step:120,cap:0,m:1};if(!p.fine.m){p.fine.step*=60;p.fine.m=1};p.icats=p.icats||['Экспертные','Развлекательные','Пробные'];p.soon=p.soon||7;p.idl=p.idl||7});
@@ -308,6 +317,27 @@ const save=()=>{if(!sb){try{localStorage.setItem(K,JSON.stringify(st))}catch(e){
 const keep=r=>{const m=st.me;st=r;st.me=m;mig();norm();lastS=snap()};
 const clean=()=>{const x=seed();x.videos=[];x.trips=[];x.exp=[];x.inc=[];x.log=[];x.ideas=[];x.br=[];x.projects=[x.projects[0]];Object.assign(x.projects[0],{name:'Проект',bud:0,sal:{}});return x};
 async function admFn(b){if(!sb)return{};try{const r=await sb.functions.invoke('admin-users',{body:b});if(r.error){let m=r.error.message||'ошибка';try{const j=await r.error.context.json();m=j.error||m}catch(e){}return{error:m}}return r.data&&r.data.error?{error:r.data.error}:(r.data||{})}catch(e){return{error:String(e.message||e)}}}
+let tgs=null,tgmsg='',tgl='';
+async function tgFn(action){if(!sb)return{error:'Нужен Supabase'};try{const r=await sb.functions.invoke('tg-bot',{body:{action}});if(r.error){let m=r.error.message||'ошибка';try{const j=await r.error.context.json();m=j.error||m}catch(e){}return{error:m}}return r.data&&r.data.error?{error:r.data.error}:(r.data||{})}catch(e){return{error:String(e.message||e)}}}
+async function tgLoad(){const r=await tgFn('status');tgs=r.error?{err:r.error}:r;render()}
+async function tgDo(a){
+ tgmsg='';
+ if(a==='tgstat'){await tgLoad();return}
+ if(a==='tgsetup'){const r=await tgFn('setup');tgmsg=r.error?r.error:'Бот включён: @'+r.bot;await tgLoad();return}
+ if(a==='tgscan'){const r=await tgFn('scan');tgmsg=r.error?r.error:'Проверено событий: '+r.events+', отправлено сообщений: '+r.sent+(r.ready?'':'. Бот не включён или уведомления выключены, ничего не отправлялось')}
+ if(a==='tggrp'){const r=await tgFn('testgroup');tgmsg=r.error?r.error:'Тестовое сообщение отправлено в группу'}
+ if(a==='tglink'){const r=await tgFn('link');if(r.error)tgmsg=r.error;else tgl=r.url}
+ if(a==='tgunlink'){const r=await tgFn('unlink');tgmsg=r.error||'Телеграм отключён';tgl='';await tgLoad();return}
+ if(a==='tgtest'){const r=await tgFn('test');tgmsg=r.error?r.error:'Сообщение отправлено, проверьте Телеграм'}
+ render()}
+const tgNote=()=>tgmsg?'<p class="mu" style="color:#ff9f0a">'+esc(tgmsg)+'</p>':'';
+const ntCard=()=>{
+ const n=st.notif,rr=allR(),s=tgs;
+ const bot=!sb?'<p class="mu">Без Supabase (демо) уведомления не работают.</p>':'<div class="inc"><p><b style="display:inline">Бот</b></p><p class="mu">'+(s===null?'Состояние не проверено. Нажмите «Проверить».':s.err?'Не удалось получить состояние: '+esc(s.err)+'. Возможно, серверная функция tg-bot ещё не создана.':!s.token?'Токен бота не задан. Создайте бота у @BotFather, скопируйте токен и добавьте его в Supabase: Edge Functions, Secrets, имя TELEGRAM_BOT_TOKEN.':s.bot?'Подключён: @'+esc(s.bot)+'. '+(s.group?'Группа подключена.':'Группа не подключена.')+' Подключили Телеграм: '+((s.logins||[]).length)+' чел.':'Токен есть, бот ещё не включён. Нажмите «Включить бота».')+'</p>'+tgNote()+'<div class="fr"><button class="btn sec" data-a="tgstat">Проверить</button><button class="btn" data-a="tgsetup">Включить бота</button></div><div class="fr" style="margin-top:8px"><button class="btn sec" data-a="tgscan">Проверить сроки сейчас</button><button class="btn sec" data-a="tggrp">Тест в группу</button></div><p class="mu">Группа: добавьте бота в группу и отправьте там команду /group. Подключить может только администратор, у которого в профиле уже подключён Телеграм.</p></div>';
+ return '<div class="card">'+H('Уведомления в Телеграм')+'<label class="ck"><input type="checkbox" data-c="nton"'+(n.on?' checked':'')+'>Уведомления включены</label>'+bot+NEV.map(e=>{const x=n.ev[e[0]];return '<div class="urow" style="display:block;border-top:1px solid rgba(128,128,128,.2);padding:10px 0"><label class="ck" style="padding:2px 0"><input type="checkbox" data-c="ntev" data-k="'+e[0]+'" data-f="on"'+(x.on?' checked':'')+'><b>'+e[1]+'</b></label><small style="display:block">'+e[2]+'</small>'+(x.on?'<div style="display:flex;flex-wrap:wrap;gap:0 16px;margin:4px 0 0 4px">'+(e[3]?'<label class="ck"><input type="checkbox" data-c="ntev" data-k="'+e[0]+'" data-f="me"'+(x.me?' checked':'')+'>Исполнителю</label>':'')+rr.map(r=>'<label class="ck"><input type="checkbox" data-c="ntrole" data-k="'+e[0]+'" data-id="'+r+'"'+(x.roles.includes(r)?' checked':'')+'>'+esc(rn(r))+'</label>').join('')+'<label class="ck"><input type="checkbox" data-c="ntev" data-k="'+e[0]+'" data-f="grp"'+(x.grp?' checked':'')+'>В группу</label></div>':'')+'</div>'}).join('')+'<div class="fr" style="margin-top:10px"><label class="mu">Срок горит: за сколько часов<input type="number" min="1" data-c="ntn" data-f="soonH" value="'+n.soonH+'"></label><label class="mu">Повторять через, ч (0 = один раз)<input type="number" min="0" data-c="ntn" data-f="repeatH" value="'+n.repeatH+'"></label><label class="mu">Часовой пояс, ч от UTC<input type="number" min="-12" max="14" data-c="ntn" data-f="tz" value="'+n.tz+'"></label></div><small style="display:block;margin-top:8px">Роли отмечены галочками: «Исполнителю» значит тому, чей этап. Гости и свои роли тоже в списке. Получить сообщение может только тот, кто подключил Телеграм в «Профиле».</small></div>'};
+const tgProf=()=>{
+ if(!sb)return '';const s=tgs;
+ return '<div class="card">'+H('Телеграм')+(s===null?'<p class="mu">Состояние не проверено.</p>':s.err?'<p class="mu">Не удалось получить состояние: '+esc(s.err)+'</p>':s.linked?'<p class="mu">✓ Подключён. Уведомления приходят в Телеграм.</p>':!s.bot?'<p class="mu">Бот ещё не настроен администратором.</p>':'<p class="mu">Не подключён. Нажмите «Подключить», откройте бота и нажмите «Старт».</p>')+tgNote()+(tgl?'<a class="btn" style="display:block;text-align:center;margin-bottom:8px" href="'+esc(tgl)+'" target="_blank" rel="noopener">Открыть бота в Телеграме</a>':'')+'<div class="fr">'+(s&&s.linked?'<button class="btn sec" data-a="tgtest">Тест</button><button class="btn red" data-a="tgunlink">Отключить</button>':'<button class="btn" data-a="tglink">Подключить Телеграм</button>')+'<button class="btn sec" data-a="tgstat">Проверить</button></div></div>'};
 async function admTog(id){const u=st.users.find(x=>x.id===id);if(!u)return;const dis=!!u.on;if(sb&&u.login){const r=await admFn({action:'ban',login:u.login,ban:dis});if(r.error){alert('Не удалось: '+r.error);return}}u.on=dis?0:1;lg((u.on?'Включён: ':'Отключён: ')+u.name);save();render()}
 async function admDel(id){const u=st.users.find(x=>x.id===id);if(!u||u.id===me().id)return;if(!confirm('Удалить пользователя '+u.name+'? Вход закроется навсегда, записи в истории останутся.'))return;if(sb&&u.login){const r=await admFn({action:'delete',login:u.login});if(r.error){alert('Не удалось: '+r.error);return}}const nme=u.name;u.on=0;u.del=1;u.login='';lg('Удалён пользователь: '+nme);save();render()}
 async function boot(){
@@ -472,7 +502,7 @@ function cfg(){
  h+='<div class="card">'+H('Зарплаты')+(st.users.filter(u=>u.on&&pj.mem.includes(u.id)).map(u=>'<div class="urow"><b>'+esc(u.name)+'<small style="display:block">'+esc(rn(u.role))+'</small></b><input type="number" min="0" data-c="sal" data-id="'+u.id+'" value="'+(pj.sal[u.id]||0)+'" aria-label="Зарплата: '+esc(u.name)+'" style="width:150px;margin:0"></div>').join('')||'<p class="mu">В проекте нет участников.</p>')+'<small style="display:block;margin-top:8px">Сумма за месяц до вычетов. Итог к выплате (минус расходы и штрафы, плюс то, что человек оплатил сам) виден во вкладке «Деньги».</small></div>';
  h+='<div class="card">'+H('Типы контента и доли в месяц')+pj.types.map((t,i)=>'<div class="urow"><b>'+esc(t.n)+(t.hot?' · срочный':'')+'</b><input type="number" min="0" max="100" data-c="pct" data-i="'+i+'" value="'+t.pct+'" style="width:80px;margin:0" aria-label="Доля, %"><button class="btn red" data-a="delt" data-i="'+i+'">Удалить</button></div>').join('')+'<small>Сумма долей: '+sum+'%</small><form data-f="addtype" style="margin-top:12px"><div class="fr"><input name="n" placeholder="Новый тип" required><input name="p" type="number" min="0" max="100" placeholder="Доля, %"></div><label class="ck"><input type="checkbox" name="h">Срочный (красный)</label><button class="btn sec" style="width:100%">Добавить тип</button></form></div>';
  h+='<div class="card">'+H('Автоплан')+mh()+'<button class="btn" data-a="auto" style="width:100%">Расписать месяц автоматически</button><p class="mu">Создаст заготовки роликов по долям типов, только с сегодняшнего дня и дальше. Любую заготовку можно изменить или удалить, изменённые вручную повторный запуск не трогает.</p></div>';
- h+=rvcard();h+=cfg2(pj);
+ h+=rvcard();h+=ntCard();h+=cfg2(pj);
  h+=bkCard();
  if(has('proj'))h+='<div class="card">'+H('Участники проекта')+st.users.filter(u=>u.on).map(u=>'<label class="ck"><input type="checkbox" data-c="mem" data-id="'+u.id+'"'+(pj.mem.includes(u.id)?' checked':'')+'>'+esc(u.name)+' · '+rn(u.role)+'</label>').join('')+'<div class="fr" style="margin-top:12px"><button class="btn sec" data-a="pclose">'+(pj.closed?'Открыть проект':'Закрыть проект')+'</button>'+(st.projects.length>1?'<button class="btn red" data-a="pdel">Удалить проект</button>':'')+'</div><form data-f="newp" style="margin-top:12px"><div class="fr"><input name="n" placeholder="Новый проект" required><button class="btn">Создать</button></div></form></div>';
  return h}
@@ -508,7 +538,7 @@ function team(){
 
 const logv=()=>'<div class="card">'+H('Журнал действий')+(st.log.map(l=>'<div class="inc"><p>'+esc(l.t)+'</p><small>'+esc(l.by)+', '+fmt(l.at)+'</small></div>').join('')||'<p class="mu">Записей пока нет.</p>')+'<p class="mu" style="margin-bottom:0">Записи нельзя удалить или изменить.</p></div>';
 
-function prof(){const u=me();return prof0()+(sb?'':'<div class="card">'+H('Войти как (демо)')+'<select data-c="me" aria-label="Войти как">'+st.users.filter(x=>x.on).map(x=>'<option value="'+x.id+'"'+(x.id===u.id?' selected':'')+'>'+esc(x.name)+', '+esc(rn(x.role))+'</option>').join('')+'</select><button class="btn red" data-a="resetdemo" style="width:100%">Сбросить демо-данные</button></div>')}
+function prof(){const u=me();return prof0()+tgProf()+(sb?'':'<div class="card">'+H('Войти как (демо)')+'<select data-c="me" aria-label="Войти как">'+st.users.filter(x=>x.on).map(x=>'<option value="'+x.id+'"'+(x.id===u.id?' selected':'')+'>'+esc(x.name)+', '+esc(rn(x.role))+'</option>').join('')+'</select><button class="btn red" data-a="resetdemo" style="width:100%">Сбросить демо-данные</button></div>')}
 function prof0(){
  const u=me(),pj=cp(),pre=ym.getFullYear()+'-'+String(ym.getMonth()+1).padStart(2,'0'),V=pj?pv().filter(v=>v.d.startsWith(pre)):[],mine=V.filter(v=>v.by.includes(u.name));
  const sal=pj?(pj.sal[u.id]||0):0,ex=pj?st.exp.filter(e=>e.pr===pj.id&&e.ok).reduce((a,e)=>a+(e.sh[u.id]||0),0):0,ff=pj?fsum(u.name):0,pd=pj?st.exp.filter(e=>e.pr===pj.id&&e.ok&&e.pay===u.id).reduce((a,e)=>a+e.sum,0):0;
@@ -624,7 +654,8 @@ document.addEventListener('click',e=>{
  if(e.target===$('#dg')){$('#dg').close();return}
  const b=e.target.closest('[data-a]');if(!b)return;
  const a=b.dataset.a,id=b.dataset.id,k=b.dataset.k,pj=cp(),v=st.videos.find(x=>x.id===(id||cur));
- if(a==='tab'){tab=k;ou=''}
+ if(a==='tab'){tab=k;ou='';tgmsg='';if((k==='me'||k==='cfg')&&sb)tgLoad()}
+ else if(a.startsWith('tg')&&sb){tgDo(a);return}
  else if(a==='prev')ym.setMonth(ym.getMonth()-1);
  else if(a==='next')ym.setMonth(ym.getMonth()+1);
  else if(a==='day')sel=k;
@@ -654,7 +685,7 @@ document.addEventListener('click',e=>{
  else if(a==='pdel'&&has('proj')&&st.projects.length>1){const n=pj.name;st.projects=st.projects.filter(p=>p.id!==pj.id);st.videos=st.videos.filter(x=>x.pr!==pj.id);st.trips=st.trips.filter(x=>x.pr!==pj.id);st.exp=st.exp.filter(x=>x.pr!==pj.id);st.pr=vp()[0].id;lg('Проект удалён: '+n)}
  else if(a==='openf'){const w=window.open('','_blank');sb.storage.from('proofs').createSignedUrl(k,300).then(r=>{if(r.data&&w)w.location=r.data.signedUrl;else if(w)w.close()});return}
  else if(a==='resetdemo'&&!sb){st=seed();mig();norm();tab='cal';demoInit()}
- else if(a==='logout'){if(sb)sb.auth.signOut({scope:'local'});auth=0;tab='cal'}
+ else if(a==='logout'){if(sb)sb.auth.signOut({scope:'local'});auth=0;tab='cal';tgs=null;tgl='';tgmsg=''}
  else if(a==='pw'&&me().role==='admin')pwu=pwu===id?'':id;
  else if(a==='ren'&&has('team'))renu=renu===id?'':id;
  else if(a==='rolev')orole=orole===id?'':id;
@@ -694,6 +725,10 @@ document.addEventListener('change',e=>{
  else if(c==='rvs'){if(!has('cfg'))return;st.rvs[+t.dataset.i]=t.checked?1:0;lg('Проверка этапа «'+S[+t.dataset.i].k+'»: '+(t.checked?'включена':'выключена'))}
  else if(c==='vlnk'){const v=st.videos.find(x=>x.id===cur);if(v&&!rw()&&(v.p<3&&(can(S[v.p].r)||has('rev'))))v.lnk=t.value.trim()}
  else if(c==='soon')pj.soon=Math.max(1,+t.value||7);
+ else if(c==='nton'&&has('cfg')){st.notif.on=t.checked?1:0;lg('Уведомления: '+(t.checked?'включены':'выключены'))}
+ else if(c==='ntev'&&has('cfg')){const x=st.notif.ev[t.dataset.k];if(x){x[t.dataset.f]=t.checked?1:0;lg('Уведомление «'+(NEV.find(e=>e[0]===t.dataset.k)||[])[1]+'» изменено')}}
+ else if(c==='ntrole'&&has('cfg')){const x=st.notif.ev[t.dataset.k];if(x){x.roles=x.roles.filter(r=>r!==t.dataset.id);if(t.checked)x.roles.push(t.dataset.id);lg('Уведомление «'+(NEV.find(e=>e[0]===t.dataset.k)||[])[1]+'»: роли изменены')}}
+ else if(c==='ntn'&&has('cfg')){const f=t.dataset.f,n=+t.value;st.notif[f]=f==='tz'?Math.max(-12,Math.min(14,Math.round(n)||0)):f==='soonH'?Math.max(1,Math.round(n)||24):Math.max(0,Math.round(n)||0);lg('Настройка уведомлений: '+f)}
  else if(c==='vph'){const r=t.dataset.id;st.vis[r]=st.vis[r]||{};st.vis[r].ph=t.checked;lg('Показ телефонов для '+rn(r))}
  else if(c==='frate')pj.fine.rate=Math.max(0,+t.value||0);
  else if(c==='fstep')pj.fine.step=Math.max(1,+t.value||120);
