@@ -469,7 +469,7 @@ function cal(){
  let h=pendCard()+'<div class="cols"><div class="card">'+mh()+'<div class="g">'+['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map((d,i)=>'<i'+(i>4?' style="color:#ff453a"':'')+'>'+d+'</i>').join('');
  for(let i=0;i<f;i++)h+='<span></span>';
  for(let d=1;d<=n;d++){const k=iso(new Date(y,m,d));
-  const bc=bfill(V,k);h+='<button class="d'+(k===sel?' on':'')+(k===td?' td':'')+(rest(pj,k)?' rs':'')+(we(y,m,d)?' we':'')+(bc.n?' bf':'')+'"'+(bc.n?' style="--bf:'+bc.bg+';--bc:'+bc.c0+'"':'')+' data-a="day" data-k="'+k+'"><span>'+d+'</span><span class="dots">'+TR.filter(t=>t.d===k).map(()=>'<s style="background:#30d158;border-radius:2px"></s>').join('')+V.filter(v=>v.d===k).map(v=>'<s style="background:'+dcol(v)+'"></s>').join('')+'</span></button>'}
+  const bc=bfill(V,k);h+='<button class="d'+(k===sel?' on':'')+(k===td?' td':'')+(rest(pj,k)?' rs':'')+(we(y,m,d)?' we':'')+(bc.n?' bf':'')+'"'+(bc.n?' style="--bf:'+bc.bg+';--bc:'+bc.c0+'"':'')+' data-a="day" data-k="'+k+'"><span>'+d+'</span><span class="dots">'+(()=>{const cs=TR.filter(t=>t.d===k).map(()=>'#30d158').concat(V.filter(v=>v.d===k).map(dcol));return cs.length?'<s style="background:'+(cs.every(c=>c===cs[0])?cs[0]:'#fff')+'"></s>':''})()+'</span></button>'}
  h+='</div>'+legend()+'</div><div class="card"><h2>'+new Date(sel+'T00:00').toLocaleDateString('ru',{weekday:'long',day:'numeric',month:'long'})+'</h2>';
  const dv=V.filter(v=>v.d===sel),dt=TR.filter(t=>t.d===sel);
  h+=whereTo(dv)+dt.map(t=>'<div class="row"><span><b>Выезд</b><small>'+esc(t.n)+'</small></span><span class="chip" style="--c:#30d158">План</span></div>').join('')+srt(dv).map(v=>vrow(v)).join('');
